@@ -1,6 +1,7 @@
 using Test
 using LinearAlgebra
 using Phundamental
+using Phundamental.Algebra: commutator, canonicalize
 
 @testset "Compact U(1) rotor algebra" begin
     algebra = RotorAlgebra(2)

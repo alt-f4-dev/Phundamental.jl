@@ -6,6 +6,7 @@ A compact superconducting phase is a coordinate on S¹. The exact ambient Hilber
 
 ```julia
 using Phundamental
+using Phundamental.Algebra: commutator, canonicalize
 using LinearAlgebra
 
 rep = rotor_representation(2; cutoff=8, total_number=0)

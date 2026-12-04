@@ -72,3 +72,15 @@ algebra_kind(::FermionAlgebra) = :fermion
 algebra_kind(::MajoranaAlgebra) = :majorana
 algebra_kind(::CoordinateMomentumAlgebra) = :coordinate_momentum
 algebra_kind(::CompositeAlgebra) = :composite
+
+"""Compact U(1) rotor algebra with integer number and unitary phase-shift generators."""
+struct RotorAlgebra <: AbstractOperatorAlgebra
+    nmodes::Int
+
+    function RotorAlgebra(nmodes::Integer)
+        nmodes > 0 || throw(ArgumentError("at least one rotor is required"))
+        return new(Int(nmodes))
+    end
+end
+
+algebra_kind(::RotorAlgebra) = :rotor

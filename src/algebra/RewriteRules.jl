@@ -264,6 +264,18 @@ function _rewrite_pair(
     B::AbstractPrimitiveOperator;
     hbar::Number = 1,
 )
+    if operator_family(A) === :rotor || operator_family(B) === :rotor
+        idxA = A isa FactorOperator ? A.factor : _composite_family_index(algebra, A)
+        idxB = B isa FactorOperator ? B.factor : _composite_family_index(algebra, B)
+        A isa FactorOperator || _matching_subalgebra(algebra, A)
+        B isa FactorOperator || _matching_subalgebra(algebra, B)
+        1 <= idxA <= length(algebra.factors) && 1 <= idxB <= length(algebra.factors) || return nothing
+        idxA != idxB && return idxA > idxB ? B * A : nothing
+        innerA = A isa FactorOperator ? A.operator : A
+        innerB = B isa FactorOperator ? B.operator : B
+        result = _rewrite_pair(algebra.factors[idxA], innerA, innerB; hbar=hbar)
+        return isnothing(result) || !(A isa FactorOperator || B isa FactorOperator) ? result : _qualify_factor_result(idxA, result)
+    end
     subA = _matching_subalgebra(algebra, A)
     subB = _matching_subalgebra(algebra, B)
 
@@ -360,4 +372,19 @@ function rewrite_once(
     end
 
     return expr
+end
+
+_operator_index(op::Union{RotorNumberOperator,PhaseShiftOperator}) = op.mode
+
+# Order all shifts before number generators; combine shifts of a common mode.
+function _rewrite_pair(algebra::RotorAlgebra, A::Union{RotorNumberOperator,PhaseShiftOperator}, B::Union{RotorNumberOperator,PhaseShiftOperator}; hbar::Number=1)
+    1 <= A.mode <= algebra.nmodes && 1 <= B.mode <= algebra.nmodes || throw(ArgumentError("rotor operator outside algebra"))
+    if A isa PhaseShiftOperator && B isa PhaseShiftOperator && A.mode == B.mode
+        return phase_shift(A.mode, Base.Checked.checked_add(A.power, B.power))
+    elseif A isa RotorNumberOperator && B isa PhaseShiftOperator
+        return A.mode == B.mode ? B * A + B.power * B : B * A
+    elseif typeof(A) === typeof(B) && A.mode > B.mode
+        return B * A
+    end
+    return nothing
 end

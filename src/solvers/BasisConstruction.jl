@@ -113,6 +113,7 @@ function _constraint_family(c)
     kind === :occupation_bounds && return :boson
     kind === :schwinger_occupancy && return :boson
     kind === :single_occupancy && return :fermion
+    kind === :rotor_total_number && return :rotor
     return :unknown
 end
 
@@ -158,6 +159,12 @@ function _factor_layout(space::AbstractStateSpace, algebra::AbstractOperatorAlge
         return FactorLayout(:boson, raw_space, algebra, raw_basis, ordering,
                             Dict(label => i for (i, label) in enumerate(ordering)),
                             fill(-1, algebra.nmodes))
+    elseif algebra isa RotorAlgebra
+        raw_space isa RotorHilbertSpace || throw(ArgumentError("RotorAlgebra requires RotorHilbertSpace"))
+        raw_basis isa RotorNumberBasis || throw(ArgumentError("RotorAlgebra requires RotorNumberBasis"))
+        raw_space.nmodes == algebra.nmodes || throw(ArgumentError("rotor algebra and state space sizes differ"))
+        ordering = _validate_ordering(copy(raw_basis.ordering), 1:algebra.nmodes, "rotor")
+        return FactorLayout(:rotor, raw_space, algebra, raw_basis, ordering, Dict(label => i for (i, label) in enumerate(ordering)), fill(-1, algebra.nmodes))
     elseif algebra isa CoordinateMomentumAlgebra
         throw(ArgumentError(
             "CoordinateHilbertSpace has no finite default matrix realization. " *
@@ -494,6 +501,8 @@ function _factor_states(factor::FactorLayout, family_constraints, truncation)
         return _fermion_states(factor, family_constraints)
     elseif factor.family === :boson
         return _boson_states(factor, family_constraints, truncation)
+    elseif factor.family === :rotor
+        return _rotor_states(factor, family_constraints, truncation)
     end
     throw(ArgumentError("unsupported computational-basis family $(factor.family)"))
 end
@@ -570,6 +579,9 @@ function _satisfies_physical_constraints(state::AbstractComputationalState, basi
         elseif kind === :single_occupancy
             total = sum(_state_occupation(state, basis.layout, :fermion, Int(m); factor_index=factor_index) for m in c.modes)
             total == Int(c.total) || return false
+        elseif kind === :rotor_total_number
+            total = sum(_state_occupation(state, basis.layout, :rotor, Int(m); factor_index=factor_index) for m in c.modes)
+            total == Int(c.total) || return false
         else
             if kind === :transported_constraint || kind === :transported_projector || kind === :transported_physical_subspace
                 via = c isa NamedTuple && haskey(c, :via) ? c.via : :unknown
@@ -584,11 +596,15 @@ end
 function _satisfies_numerical_truncation(state::AbstractComputationalState, basis::ComputationalBasis)
     basis.layout.has_numerical_truncation || return true
     for (fidx, factor) in enumerate(basis.layout.factors)
-        factor.family === :boson || continue
+        factor.family in (:boson, :rotor) || continue
         fs = _factor_state(state, fidx)
         for (pos, maxn) in enumerate(factor.local_maximum)
             maxn >= 0 || continue
-            fs.occupations[pos] <= maxn || return false
+            if factor.family === :rotor
+                -maxn <= fs.occupations[pos] <= maxn || return false
+            else
+                fs.occupations[pos] <= maxn || return false
+            end
         end
     end
     return true
@@ -628,7 +644,7 @@ function computational_basis(rep::Representation)
     factor_states = Any[]
     for (factor_index, factor) in enumerate(factors)
         family_constraints = _constraints_for_factor(constraints, factor.family, factor_index, factors)
-        truncation = factor.family === :boson ? _truncation_for_factor(rep.truncation, factor_index) : nothing
+        truncation = factor.family in (:boson, :rotor) ? _truncation_for_factor(rep.truncation, factor_index) : nothing
         push!(factor_states, _factor_states(factor, family_constraints, truncation))
     end
 
@@ -681,3 +697,60 @@ function computational_basis(rep::Representation)
 end
 
 computational_basis(model::ManyBodyModel) = computational_basis(model.representation)
+
+"""Integer occupations in the ordering of a RotorNumberBasis."""
+struct RotorBasisState <: AbstractComputationalState
+    occupations::Tuple{Vararg{Int}}
+end
+
+Base.:(==)(a::RotorBasisState, b::RotorBasisState) = a.occupations == b.occupations
+Base.hash(a::RotorBasisState, h::UInt) = hash(a.occupations, h)
+
+function _rotor_cutoffs(factor::FactorLayout, truncation)
+    cutoffs = _cutoffs_from_truncation(truncation, length(factor.ordering))
+    isnothing(cutoffs) && throw(ArgumentError("rotor factors require an explicit symmetric integer cutoff"))
+    return cutoffs[factor.ordering]
+end
+
+function _validate_rotor_constraints(factor::FactorLayout, constraints)
+    for constraint in constraints
+        _constraint_kind(constraint) === :rotor_total_number || throw(ArgumentError("unsupported rotor constraint"))
+        allunique(constraint.modes) && !isempty(constraint.modes) || throw(ArgumentError("rotor constraint requires distinct modes"))
+        all(m -> haskey(factor.positions, m), constraint.modes) || throw(ArgumentError("rotor constraint refers to an unknown mode"))
+        constraint.total isa Integer || throw(ArgumentError("rotor total number must be an integer"))
+    end
+    return nothing
+end
+
+function _rotor_states(factor::FactorLayout, constraints, truncation)
+    cutoffs = _rotor_cutoffs(factor, truncation)
+    factor.local_maximum .= cutoffs
+    _validate_rotor_constraints(factor, constraints)
+    states = RotorBasisState[]
+    # Prune each total-number constraint using the remaining symmetric cutoffs.
+    positions = [[factor.positions[m] for m in c.modes] for c in constraints]
+    n = zeros(Int, length(cutoffs))
+    function visit(p::Int)
+        for (c, indices) in zip(constraints, positions)
+            partial = sum((n[i] for i in indices if i < p); init=0)
+            remaining = sum((cutoffs[i] for i in indices if i >= p); init=0)
+            abs(c.total - partial) <= remaining || return
+        end
+        if p > length(n)
+            push!(states, RotorBasisState(Tuple(n)))
+            return
+        end
+        for v in -cutoffs[p]:cutoffs[p]
+            n[p] = v
+            visit(p + 1)
+        end
+    end
+    visit(1)
+    return states
+end
+
+function _occupation(state::RotorBasisState, factor::FactorLayout, mode::Int)
+    pos = get(factor.positions, mode, 0)
+    pos > 0 || throw(ArgumentError("unknown rotor mode $mode"))
+    return state.occupations[pos]
+end

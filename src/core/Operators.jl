@@ -431,3 +431,57 @@ body_order(::FermionAlgebra, expression::OperatorProduct) = cld(_particle_legs(e
 body_order(::MajoranaAlgebra, ::MajoranaOperator) = 1
 body_order(::MajoranaAlgebra, expression::OperatorProduct) = cld(_majorana_legs(expression), 2)
 body_order(algebra::CompositeAlgebra, expression::Union{AbstractPrimitiveOperator,OperatorProduct}) = _body_order_composite_term(algebra, expression)
+
+"""Dimensionless integer rotor number (Cooper-pair number in a superconducting application)."""
+struct RotorNumberOperator <: AbstractPrimitiveOperator
+    mode::Int
+
+    function RotorNumberOperator(mode::Integer)
+        mode > 0 || throw(ArgumentError("rotor mode must be positive"))
+        return new(Int(mode))
+    end
+end
+
+"""Unitary ambient operator exp(i*k*φ_mode), shifting the rotor number by the nonzero integer k."""
+struct PhaseShiftOperator <: AbstractPrimitiveOperator
+    mode::Int
+    power::Int
+
+    function PhaseShiftOperator(mode::Integer, power::Integer=1)
+        mode > 0 || throw(ArgumentError("rotor mode must be positive"))
+        power != 0 || throw(ArgumentError("use phase_shift(mode, 0) for the identity"))
+        return new(Int(mode), Int(power))
+    end
+end
+
+nr(i::Integer) = RotorNumberOperator(i)
+function phase_shift(i::Integer, k::Integer=1)
+    i > 0 || throw(ArgumentError("rotor mode must be positive"))
+    return iszero(k) ? IdentityOperator() : PhaseShiftOperator(i, k)
+end
+
+"""Return cos(k*φ_i) as a sum of compact shift generators."""
+phase_cos(i::Integer, k::Integer=1) = (phase_shift(i, k) + phase_shift(i, -k)) / 2
+
+"""Return sin(k*φ_i) as a sum of compact shift generators."""
+phase_sin(i::Integer, k::Integer=1) = (phase_shift(i, k) - phase_shift(i, -k)) / (2im)
+
+"""
+    josephson_link(i, j, J; link_phase=0)
+
+Return -J*cos(φ_i - φ_j - link_phase). The link phase is dimensionless and oriented from j to i.
+"""
+function josephson_link(i::Integer, j::Integer, J::Real; link_phase::Real=0)
+    i != j || throw(ArgumentError("a Josephson link requires distinct modes"))
+    forward = cis(-link_phase) * (phase_shift(i) * phase_shift(j, -1))
+    return (-J / 2) * (forward + forward')
+end
+
+Base.adjoint(op::RotorNumberOperator) = op
+Base.adjoint(op::PhaseShiftOperator) = PhaseShiftOperator(op.mode, Base.Checked.checked_neg(op.power))
+Base.show(io::IO, op::RotorNumberOperator) = print(io, "nr(", op.mode, ")")
+Base.show(io::IO, op::PhaseShiftOperator) = print(io, "phase_shift(", op.mode, ", ", op.power, ")")
+_primitive_support_key(op::Union{RotorNumberOperator,PhaseShiftOperator}) = (:rotor, op.mode)
+_operator_kind(::Union{RotorNumberOperator,PhaseShiftOperator}) = :rotor
+body_order(::RotorAlgebra, ::Union{RotorNumberOperator,PhaseShiftOperator}) = 1
+body_order(::RotorAlgebra, expr::OperatorProduct) = support_size(expr)

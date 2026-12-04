@@ -514,3 +514,7 @@ function generate_hamiltonian_space(specification::GenerativeSpecification, gene
 end
 
 # Crystallographic generators intentionally enter through the existing callable-generator interface. The crystallography layer defines `CrystallographicGenerator` rather than coupling Foundation to Spglib.jl types.
+
+_operator_compatible(::RotorAlgebra, ::IdentityOperator) = true
+_operator_compatible(::RotorAlgebra, ::AbstractPrimitiveOperator) = false
+_operator_compatible(algebra::RotorAlgebra, op::Union{RotorNumberOperator,PhaseShiftOperator}) = 1 <= op.mode <= algebra.nmodes

@@ -169,3 +169,15 @@ end
 
 physicaldimension(space::PhysicalSubspace) =
     isnothing(space.dimension) ? spacedimension(space.ambient) : space.dimension
+
+"""Exact tensor product of compact rotor spaces L²(S¹), with bilateral integer number spectra."""
+struct RotorHilbertSpace <: AbstractHilbertSpace
+    nmodes::Int
+
+    function RotorHilbertSpace(nmodes::Integer)
+        nmodes > 0 || throw(ArgumentError("at least one rotor is required"))
+        return new(Int(nmodes))
+    end
+end
+
+spacedimension(::RotorHilbertSpace) = nothing

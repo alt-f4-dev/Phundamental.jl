@@ -613,6 +613,8 @@ function _apply_primitive(op::FactorOperator, state::AbstractComputationalState,
         transition === nothing && return Pair{AbstractComputationalState,ComplexF64}[]
         newlocal, amp = transition
         return _single_transition(_replace_factor_state(state, fidx, newlocal), amp)
+    elseif inner isa RotorNumberOperator || inner isa PhaseShiftOperator
+        return _apply_rotor(inner, state, ctx, fidx)
     elseif inner isa NumberOperator
         family = inner.kind
         local_state, factor = _qualified_local_state(state, ctx, fidx, family)
@@ -638,4 +640,24 @@ function _apply_primitive(op::FactorOperator, state::AbstractComputationalState,
         return out
     end
     throw(ArgumentError("no factor-qualified numerical realization is defined for $(typeof(inner))"))
+end
+
+function _apply_rotor(op::RotorNumberOperator, state::AbstractComputationalState, ctx::RealizationContext, fidx::Int)
+    local_state, factor = _qualified_local_state(state, ctx, fidx, :rotor)
+    return _single_transition(state, _occupation(local_state, factor, op.mode))
+end
+
+function _apply_rotor(op::PhaseShiftOperator, state::AbstractComputationalState, ctx::RealizationContext, fidx::Int)
+    local_state, factor = _qualified_local_state(state, ctx, fidx, :rotor)
+    pos = get(factor.positions, op.mode, 0)
+    pos > 0 || throw(ArgumentError("unknown rotor mode $(op.mode)"))
+    occupations = collect(local_state.occupations)
+    occupations[pos] = Base.Checked.checked_add(occupations[pos], op.power)
+    # Apply the ambient bilateral shift even outside the numerical basis; only the final state is projected.
+    replacement = RotorBasisState(Tuple(occupations))
+    return _single_transition(_replace_factor_state(state, fidx, replacement), 1)
+end
+
+function _apply_primitive(op::Union{RotorNumberOperator,PhaseShiftOperator}, state::AbstractComputationalState, ctx::RealizationContext)
+    return _apply_rotor(op, state, ctx, _family_factor(ctx.basis.layout, :rotor))
 end

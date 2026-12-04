@@ -305,3 +305,13 @@ function primitive_anticommutator(algebra::CompositeAlgebra, A::FactorOperator, 
     end
     return nothing
 end
+
+operator_family(::Union{RotorNumberOperator,PhaseShiftOperator}) = :rotor
+
+function primitive_commutator(algebra::RotorAlgebra, A::Union{RotorNumberOperator,PhaseShiftOperator}, B::Union{RotorNumberOperator,PhaseShiftOperator}; hbar::Number=1)
+    1 <= A.mode <= algebra.nmodes && 1 <= B.mode <= algebra.nmodes || throw(ArgumentError("rotor operator outside algebra"))
+    A.mode == B.mode || return _zero_operator()
+    A isa RotorNumberOperator && B isa PhaseShiftOperator && return B.power * B
+    A isa PhaseShiftOperator && B isa RotorNumberOperator && return -A.power * A
+    return _zero_operator()
+end

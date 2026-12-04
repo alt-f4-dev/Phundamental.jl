@@ -357,3 +357,7 @@ function structural_span_coordinates(basis::AbstractVector{<:AbstractOperatorExp
     return (; coefficients=collect(result.coefficients[:, 1]), residual=result.residuals[1],
             relative_residual=result.relative_residuals[1], rank=result.rank, within_span=result.within_span[1])
 end
+
+_structural_operator_key(op::RotorNumberOperator) = (:rotor_number, op.mode)
+_structural_operator_key(op::PhaseShiftOperator) = (:phase_shift, op.mode, op.power)
+_structural_supports(op::Union{RotorNumberOperator,PhaseShiftOperator}; factor=nothing) = StructuralSupport[StructuralSupport(:rotor, op.mode; factor=factor)]

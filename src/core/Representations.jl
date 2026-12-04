@@ -217,3 +217,37 @@ function with_truncation(rep::Representation, truncation)
         truncation=truncation,
     )
 end
+
+"""Integer rotor-number basis with an explicit ordering of mode labels."""
+struct RotorNumberBasis <: AbstractBasis
+    ordering::Vector{Int}
+
+    function RotorNumberBasis(ordering::AbstractVector{<:Integer})
+        return new(Int.(ordering))
+    end
+end
+
+"""
+    rotor_total_number(modes, total)
+
+Exact total-number constraint on the specified distinct rotor modes. Use factorconstraint for repeated rotor factors.
+"""
+function rotor_total_number(modes, total::Integer)
+    labels = Tuple(Int.(collect(modes)))
+    !isempty(labels) && all(>(0), labels) && allunique(labels) || throw(ArgumentError("rotor modes must be positive and distinct"))
+    return (kind=:rotor_total_number, modes=labels, total=Int(total))
+end
+
+"""
+    rotor_representation(nmodes; cutoff=nothing, total_number=nothing)
+
+Construct the exact compact rotor representation. A nonnegative scalar or per-mode cutoff K selects the numerical states -K:K without changing the ambient algebra. An optional total_number is an exact physical constraint.
+"""
+function rotor_representation(nmodes::Integer; cutoff=nothing, total_number::Union{Nothing,Integer}=nothing)
+    space = RotorHilbertSpace(nmodes)
+    algebra = RotorAlgebra(nmodes)
+    ordering = collect(1:space.nmodes)
+    constraints = isnothing(total_number) ? () : (rotor_total_number(ordering, total_number),)
+    truncation = isnothing(cutoff) ? nothing : NumericalTruncation(cutoff)
+    return Representation(:rotor, space, algebra, RotorNumberBasis(ordering); constraints=constraints, ordering=ordering, truncation=truncation)
+end

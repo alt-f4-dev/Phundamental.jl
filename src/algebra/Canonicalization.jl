@@ -23,6 +23,10 @@ function _expr_equal(A::AbstractOperatorExpr, B::AbstractOperatorExpr)
            A isa FermionAnnihilate || A isa FermionCreate ||
            A isa PositionOperator || A isa MomentumOperator
         return A.mode == B.mode
+    elseif A isa RotorNumberOperator
+        return A.mode == B.mode
+    elseif A isa PhaseShiftOperator
+        return A.mode == B.mode && A.power == B.power
     elseif A isa MajoranaOperator
         return A.index == B.index
     elseif A isa NumberOperator

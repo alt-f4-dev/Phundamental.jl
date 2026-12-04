@@ -324,3 +324,7 @@ println(parameter_dof(family.parameter_space))
 `HamiltonianGenerationResult` keeps the material source, optional periodic supercell, crystallographic structure and dataset, `GenerativeSpecification`, `HamiltonianSpace`, `ModelStructure`, and `ParameterSpace` separately inspectable. The standard crystallographic action assumes one symbolic operator index per crystallographic site; richer orbital or internal-component conventions must provide a custom symmetry action and local-space convention explicitly. When `max_range` is declared under the standard site mapping, the generator supplies a geometry-aware range evaluator rather than interpreting symbolic indices as distances.
 
 The material-only route addresses primitive-cell-indexed degrees of freedom. Use the periodic-supercell overload when translated sites must be distinct operator supports. Structural neighborhoods and finite hierarchies are provided and selected structures are passed to model instantiation and the existing forward-physics stack through deterministic machine-readable interfaces.
+
+## Compact phase–number algebra
+
+The compact U(1) rotor algebra describes integer-valued Cooper-pair number and periodic superconducting phases independently of the noncompact coordinate–momentum approximation. See [compact rotor algebra](docs/rotor-algebra.md) for conventions, numerical truncation, charge sectors and an example Josephson Hamiltonian.

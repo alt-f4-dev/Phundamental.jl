@@ -174,6 +174,19 @@ function _representation_basis_capabilities(rep::Representation)
             push!(reasons, "Majorana factor $factor_index exceeds the current 64-complex-mode computational-basis implementation limit")
         end
 
+        if factor.family === :rotor
+            try
+                local_constraints = _constraints_for_factor(constraints, :rotor, factor_index, factors)
+                _validate_rotor_constraints(factor, local_constraints)
+                _rotor_cutoffs(factor, _truncation_for_factor(rep.truncation, factor_index))
+            catch error
+                factor_constructible = false
+                factor_finite = false
+                requires_truncation = true
+                push!(reasons, sprint(showerror, error))
+            end
+            continue
+        end
         factor.family === :boson || continue
 
         family_constraints = try
@@ -319,3 +332,5 @@ function transformation_capabilities(T::CompositeTransformation, model::ManyBody
         numerical, numerical.reasons,
     )
 end
+
+_numeric_operator_supported(::Union{RotorNumberOperator,PhaseShiftOperator}) = true

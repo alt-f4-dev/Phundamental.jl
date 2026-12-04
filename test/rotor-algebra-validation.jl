@@ -34,12 +34,17 @@ using Phundamental
     @test matrix(phase_cos(1) * phase_cos(1) + phase_sin(1) * phase_sin(1), rep) ≈ Irep
     @test body_order(algebra, U * phase_shift(2, -1)) == 2
     @test support_size(U * phase_shift(2, -1)) == 2
+    candidates = Phundamental.Crystallography.enumerate_operator_candidates(algebra; max_body_order=2, max_operator_degree=2)
+    @test any(op -> op isa PhaseShiftOperator && op.mode == 1 && op.power == 2, candidates)
+    @test any(op -> op isa OperatorProduct && body_order(algebra, op) == 1 && all(f -> f isa RotorNumberOperator, op.factors), candidates)
 
     sector = rotor_representation(2; cutoff=3, total_number=0)
     @test length(computational_basis(sector)) == 7
     H = nr(1) * nr(1) + nr(2) * nr(2) + josephson_link(1, 2, 0.7; link_phase=0.31)
     realized = realize(H, sector; check_physical_closure=true)
     @test ishermitian(realized.matrix)
+    solution = solve(ExactDiagonalization(), ManyBodyModel(sector, H))
+    @test groundenergy(solution) ≈ minimum(eigvals(Hermitian(Matrix(realized.matrix))))
     @test realized.diagnostics[:physical_leakage] == 0
     @test realized.diagnostics[:truncation_leakage] > 0
     @test_throws ArgumentError realize(U, sector; check_physical_closure=true)
@@ -47,6 +52,8 @@ using Phundamental
 
     single = rotor_representation(1; cutoff=2)
     @test diag(matrix(nr(1), single)) == collect(-2:2)
+    @test matrix(commutator(RotorAlgebra(1), nr(1), phase_shift(1); hbar=2), single) == matrix(phase_shift(1), single)
+    @test realize(phase_shift(1, -1), single).diagnostics[:truncation_leakage] == 1
     @test eigvals(Hermitian(Matrix(matrix(nr(1) * nr(1), single)))) ≈ [0, 1, 1, 4, 4]
     composite = Representation(:rotor_spin, CompositeStateSpace(RotorHilbertSpace(1), SpinHilbertSpace([1//2])),
         CompositeAlgebra(RotorAlgebra(1), SpinAlgebra(1)), CompositeBasis(RotorNumberBasis([1]), SpinProductBasis([1]));

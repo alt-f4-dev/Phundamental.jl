@@ -17,7 +17,8 @@ E_C, E_J, A = 1.0, 3.0, 0.2
 H = 4E_C * (n₁ * n₁ + n₂ * n₂) + josephson_link(1, 2, E_J; link_phase=A)
 model = ManyBodyModel(rep, H)
 result = realize(H, rep; check_physical_closure=true)
-energies = eigvals(Hermitian(Matrix(result.matrix)))
+solution = solve(ExactDiagonalization(), model)
+energies = solution.energies
 ```
 
 The link is -J cos(φᵢ - φⱼ - Aᵢⱼ) with a real, dimensionless link phase. Under a local phase redefinition φᵢ → φᵢ + χᵢ the link phase must transform as Aᵢⱼ → Aᵢⱼ + χᵢ - χⱼ. The helper constructs the Hermitian combination; it does not introduce a dynamical electromagnetic field or impose Gauss's law. The general charging term is assembled from number products and scalar offset charges. Number conservation is exact for closed Josephson links.
@@ -32,4 +33,4 @@ For composite representations use `factortruncation` and `factorconstraint` for 
 
 ## Validation scope
 
-The regression suite checks exact shift inversion and fusion, commutator signs, mixed supports, finite-boundary defects, exact number-sector closure, Hermiticity, analytic charging energies, composite factor routing and truncation/physical leakage. The generic finite-basis path is exponential in the number of rotors; the initial implementation does not add an optimized packed rotor backend, automatic crystallographic gauge-action generation, microscopic pairing, or a self-consistent Nambu solver.
+The regression suite checks exact shift inversion and fusion, commutator signs, mixed supports, finite-boundary defects, exact number-sector closure, Hermiticity, analytic charging energies, composite factor routing and truncation/physical leakage. The generic finite-basis path is exponential in the number of rotors; the initial implementation does not add an optimized packed rotor backend, automatic dynamical gauge-action generation, microscopic pairing, or a self-consistent Nambu solver. Standard crystallographic transformations are supported for a scalar rotor per site with trivial internal point-group representation. Time reversal is antiunitary: number and the pair-raising operator are even, while complex scalar coefficients are conjugated. Other order-parameter representations require a custom symmetry action. The bounded operator enumerator starts with n, U and U† and accepts an explicit max_operator_degree to control both higher powers and harmonics; global charge conservation must be imposed through a physical admissibility condition when generating a Hamiltonian family.

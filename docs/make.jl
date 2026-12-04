@@ -29,6 +29,7 @@ const DOCUMENTATION_PAGES = [
             "Model Structures and Interchange" => "modules/core-reference-models.md",
         ],
         "Algebra" => "modules/algebra.md",
+        "Compact U(1) Rotor Algebra" => "modules/rotor-algebra.md",
         "Crystallography" => "modules/crystallography.md",
         "Transformations" => "modules/transformations.md",
         "Models" => "modules/models.md",

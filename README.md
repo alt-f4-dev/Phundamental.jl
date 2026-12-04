@@ -327,4 +327,4 @@ The material-only route addresses primitive-cell-indexed degrees of freedom. Use
 
 ## Compact phase–number algebra
 
-The compact U(1) rotor algebra describes integer-valued Cooper-pair number and periodic superconducting phases independently of the noncompact coordinate–momentum approximation. See [compact rotor algebra](docs/rotor-algebra.md) for conventions, numerical truncation, charge sectors and an example Josephson Hamiltonian.
+The compact U(1) rotor algebra describes integer-valued Cooper-pair number and periodic superconducting phases independently of the noncompact coordinate–momentum approximation. See [compact rotor algebra](docs/src/modules/rotor-algebra.md) for conventions, numerical truncation, charge sectors and an example Josephson Hamiltonian.

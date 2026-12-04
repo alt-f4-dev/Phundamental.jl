@@ -82,3 +82,8 @@ function standard_symmetry_action(expression::AbstractOperatorExpr, operation::S
     transformed = transform_operator(expression, operation, structure; permutation=permutation, site_tolerance=site_tolerance)
     return canonicalize(algebra, transformed)
 end
+
+# Scalar pair-number and pair-raising operators are even under antiunitary time reversal.
+# Nontrivial internal order-parameter representations require a custom action.
+transform_primitive(operator::RotorNumberOperator, operation::SpaceGroupOperation, structure::CrystalStructure, permutation) = nr(permutation[operator.mode])
+transform_primitive(operator::PhaseShiftOperator, operation::SpaceGroupOperation, structure::CrystalStructure, permutation) = phase_shift(permutation[operator.mode], operator.power)

@@ -478,7 +478,7 @@ function josephson_link(i::Integer, j::Integer, J::Real; link_phase::Real=0)
 end
 
 Base.adjoint(op::RotorNumberOperator) = op
-Base.adjoint(op::PhaseShiftOperator) = PhaseShiftOperator(op.mode, Base.Checked.checked_neg(op.power))
+Base.adjoint(op::PhaseShiftOperator) = PhaseShiftOperator(op.mode, Base.Checked.checked_sub(0, op.power))
 Base.show(io::IO, op::RotorNumberOperator) = print(io, "nr(", op.mode, ")")
 Base.show(io::IO, op::PhaseShiftOperator) = print(io, "phase_shift(", op.mode, ", ", op.power, ")")
 _primitive_support_key(op::Union{RotorNumberOperator,PhaseShiftOperator}) = (:rotor, op.mode)

@@ -291,3 +291,17 @@ function generate_crystallographic_hamiltonian_space(
     space_metadata[:max_operator_degree] = resolved_degree
     return generate_hamiltonian_space(specification, generator; metadata=space_metadata)
 end
+
+function _primitive_generators(algebra::RotorAlgebra)
+    generators = AbstractOperatorExpr[]
+    for mode in 1:algebra.nmodes
+        append!(generators, AbstractOperatorExpr[nr(mode), phase_shift(mode), phase_shift(mode, -1)])
+    end
+    return generators
+end
+
+_expression_key(expression::RotorNumberOperator) = (:rotor_number, expression.mode)
+_expression_key(expression::PhaseShiftOperator) = (:phase_shift, expression.mode, expression.power)
+
+# A one-site charging term is quadratic even though it has one local support.
+_default_operator_degree(::RotorAlgebra, max_body_order::Integer) = 2 * max_body_order

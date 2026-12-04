@@ -178,7 +178,11 @@ function _representation_basis_capabilities(rep::Representation)
             try
                 local_constraints = _constraints_for_factor(constraints, :rotor, factor_index, factors)
                 _validate_rotor_constraints(factor, local_constraints)
-                _rotor_cutoffs(factor, _truncation_for_factor(rep.truncation, factor_index))
+                cutoffs = _rotor_cutoffs(factor, _truncation_for_factor(rep.truncation, factor_index))
+                for constraint in local_constraints
+                    bound = sum(cutoffs[factor.positions[m]] for m in constraint.modes)
+                    -bound <= constraint.total <= bound || throw(ArgumentError("rotor total-number sector lies outside the numerical cutoff"))
+                end
             catch error
                 factor_constructible = false
                 factor_finite = false

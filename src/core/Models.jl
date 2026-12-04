@@ -174,3 +174,5 @@ canonicalize_structure(model::ManyBodyModel) = structure(model)
 structural_signature(model::ManyBodyModel) = structural_signature(structure(model))
 interaction_graph(model::ManyBodyModel) = interaction_graph(structure(model))
 structurally_equivalent(left::ManyBodyModel, right::ManyBodyModel) = structurally_equivalent(structure(left), structure(right))
+
+_same_model_algebra(a::RotorAlgebra, b::RotorAlgebra) = a.nmodes == b.nmodes

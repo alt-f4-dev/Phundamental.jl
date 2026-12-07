@@ -101,7 +101,15 @@ using Phundamental.Algebra: commutator, canonicalize
     @test_throws ArgumentError AdditiveCharge(:duplicate, ChargeTerm(1, 1), ChargeTerm(1, 1, 2))
     invalid = AdditiveCharge(:invalid, ChargeTerm(3, 1))
     @test_throws ArgumentError charge_operator(algebra, invalid)
-    @test !numerical_capabilities(Representation(:invalid, space, algebra, descriptor; constraints=(AdditiveChargeConstraint(invalid, 0),), truncation=truncation)).numerically_realizable
+    invalid_rep = Representation(:invalid, space, algebra, descriptor; constraints=(AdditiveChargeConstraint(invalid, 0),), truncation=truncation)
+    invalid_capabilities = numerical_capabilities(invalid_rep)
+    @test !invalid_capabilities.numerically_realizable
+    @test !invalid_capabilities.basis_constructible
+    @test invalid_capabilities.unresolved_constraints
+    @test any(reason -> occursin("charge factor 3 is absent", reason), invalid_capabilities.reasons)
+    @test !numerical_capabilities(ManyBodyModel(invalid_rep, H)).numerically_realizable
+    @test_throws ArgumentError computational_basis(invalid_rep)
+    @test_throws ArgumentError solve(ExactDiagonalization(), ManyBodyModel(invalid_rep, H))
     @test_throws ArgumentError computational_basis(Representation(:wrapped, space, algebra, descriptor; constraints=(factorconstraint(1, constraint),), truncation=truncation))
     @test_throws ArgumentError computational_basis(Representation(:empty, space, algebra, descriptor; constraints=(AdditiveChargeConstraint(charge, 99),), truncation=truncation))
 

@@ -241,7 +241,8 @@ function _representation_basis_capabilities(rep::Representation)
         end
     end
 
-    exact_dimension = representationdimension(rep)
+    # Unresolved physical constraints have already been reported; do not revalidate them through the dimension query.
+    exact_dimension = unresolved_constraints ? nothing : representationdimension(rep)
     truncation_dimension = _truncation_known_dimension(rep.truncation)
     finite_basis = !isnothing(exact_dimension) || !isnothing(truncation_dimension) || factor_finite
     basis_constructible = factor_constructible && !unresolved_constraints && !transported_truncation

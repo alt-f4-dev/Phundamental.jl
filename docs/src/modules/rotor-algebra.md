@@ -30,7 +30,7 @@ The link is -J cos(φᵢ - φⱼ - Aᵢⱼ) with a real, dimensionless link phas
 
 The exact rotor has an unbounded bilateral number spectrum, not a bosonic occupation spectrum. A finite cutoff K retains -K through +K. Cutoffs can differ by mode; a separate exact total-number constraint can select a sector. The generic realization applies complete products in the ambient space before projecting: P U† U P = P, while (P U† P)(P U P) has a boundary defect. The cutoff is never wrapped cyclically. Increase the cutoff until energies and observables converge; operator-norm boundary leakage for an individual shift need not vanish with increasing cutoff.
 
-For composite representations use `factortruncation` and `factorconstraint` for factor-local cutoffs and number constraints and `atfactor` for repeated algebra families. Rotors commute with independent fermion, boson and spin factors. Coupling a rotor to microscopic fermions requires declaring the physical charge and avoiding double counting; the rotor algebra alone does not establish that relation.
+For composite representations use `factortruncation` and `factorconstraint` for factor-local cutoffs and number constraints and `atfactor` for repeated algebra families. Rotors commute with independent fermion, boson and spin factors. Coupling a rotor to microscopic fermions requires declaring the physical charge and avoiding double counting; see [Heterogeneous Additive Charges](additive-charges.md) for the exact joint charge constraint and pair-conversion example.
 
 ## Validation scope
 

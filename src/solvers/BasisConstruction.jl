@@ -84,6 +84,7 @@ _unwrap_basis(basis::AbstractBasis) = basis
 
 function _constraint_kind(c)
     c isa FactorConstraint && return _constraint_kind(c.constraint)
+    c isa AdditiveChargeConstraint && return :additive_charge
     c isa NamedTuple || return nothing
     haskey(c, :kind) || return nothing
     return c.kind
@@ -114,6 +115,7 @@ function _constraint_family(c)
     kind === :schwinger_occupancy && return :boson
     kind === :single_occupancy && return :fermion
     kind === :rotor_total_number && return :rotor
+    kind === :additive_charge && return :global
     return :unknown
 end
 
@@ -257,6 +259,7 @@ function _constraints_for_factor(constraints::Tuple, family::Symbol, factor_inde
     normalized_family = family === :majorana ? :fermion : family
     family_count = count(f -> (f.family === :majorana ? :fermion : f.family) === normalized_family, factors)
     for c in constraints
+        c isa AdditiveChargeConstraint && continue
         if c isa FactorConstraint
             c.factor == factor_index || continue
             cf = _constraint_family(c.constraint)
@@ -570,7 +573,9 @@ function _satisfies_physical_constraints(state::AbstractComputationalState, basi
         factor_index = raw isa FactorConstraint ? raw.factor : nothing
         c = raw isa FactorConstraint ? raw.constraint : raw
         kind = _constraint_kind(c)
-        if kind === :occupation_bounds
+        if c isa AdditiveChargeConstraint
+            _charge_state_value(c.charge, state, basis.layout.factors) == c.total || return false
+        elseif kind === :occupation_bounds
             n = _state_occupation(state, basis.layout, :boson, Int(c.mode); factor_index=factor_index)
             Int(c.minimum) <= n <= Int(c.maximum) || return false
         elseif kind === :schwinger_occupancy
@@ -638,6 +643,7 @@ freedom is not finitely bounded, this function throws an informative error.
 """
 function computational_basis(rep::Representation)
     constraints = _all_physical_constraints(rep)
+    global_charges = charge_constraints(rep)
     factors = _representation_factors(rep)
     family_map = _family_map(factors)
 
@@ -648,7 +654,9 @@ function computational_basis(rep::Representation)
         push!(factor_states, _factor_states(factor, family_constraints, truncation))
     end
 
-    states = if length(factor_states) == 1
+    states = if !isempty(global_charges)
+        _charge_composite_states(factor_states, factors, global_charges)
+    elseif length(factor_states) == 1
         factor_states[1]
     else
         _composite_states(factor_states)
@@ -753,4 +761,54 @@ function _occupation(state::RotorBasisState, factor::FactorLayout, mode::Int)
     pos = get(factor.positions, mode, 0)
     pos > 0 || throw(ArgumentError("unknown rotor mode $mode"))
     return state.occupations[pos]
+end
+
+function _charge_state_value(charge::AdditiveCharge, state::AbstractComputationalState, factors::Vector{FactorLayout})
+    return sum((BigInt(t.weight) * _occupation(_factor_state(state, t.factor), factors[t.factor], t.mode) for t in charge.terms); init=BigInt(0))
+end
+
+"""Evaluate the integer eigenvalue of a declared additive charge on a computational basis state."""
+function charge_value(charge::AdditiveCharge, basis::ComputationalBasis, state::AbstractComputationalState)
+    charge_operator(basis.representation.algebra, charge)
+    return _charge_state_value(charge, state, basis.layout.factors)
+end
+
+charge_value(charge::AdditiveCharge, basis::ComputationalBasis, index::Integer) = charge_value(charge, basis, basis_state(basis, index))
+
+function _charge_composite_states(factor_states::Vector, factors::Vector{FactorLayout}, constraints::Tuple)
+    states = CompositeBasisState[]
+    any(isempty, factor_states) && return states
+    nfactors = length(factors)
+    nq = length(constraints)
+    targets = BigInt[c.total for c in constraints]
+    # Compute local charge contributions once, then prune branches using the attainable suffix bounds.
+    contributions = [map(factor_states[f]) do state
+        [sum((BigInt(t.weight) * _occupation(state, factors[f], t.mode) for t in c.charge.terms if t.factor == f); init=BigInt(0)) for c in constraints]
+    end for f in 1:nfactors]
+    suffix_min = zeros(BigInt, nq, nfactors + 1)
+    suffix_max = zeros(BigInt, nq, nfactors + 1)
+    for f in nfactors:-1:1, q in 1:nq
+        suffix_min[q, f] = suffix_min[q, f + 1] + minimum(v[q] for v in contributions[f])
+        suffix_max[q, f] = suffix_max[q, f + 1] + maximum(v[q] for v in contributions[f])
+    end
+    parts = Vector{Any}(undef, nfactors)
+    partial = zeros(BigInt, nq)
+    function visit(f::Int)
+        for q in 1:nq
+            suffix_min[q, f] <= targets[q] - partial[q] <= suffix_max[q, f] || return
+        end
+        if f > nfactors
+            push!(states, CompositeBasisState(Tuple(parts)))
+            return
+        end
+        for (i, state) in enumerate(factor_states[f])
+            parts[f] = state
+            values = contributions[f][i]
+            partial .+= values
+            visit(f + 1)
+            partial .-= values
+        end
+    end
+    visit(1)
+    return states
 end

@@ -164,7 +164,10 @@ ambientdimension(rep::Representation) = spacedimension(rep.state_space)
 
 """Exact physical dimension when known, otherwise `nothing`."""
 function representationdimension(rep::Representation)
-    isnothing(rep.physical_subspace) && return spacedimension(rep.state_space)
+    if isnothing(rep.physical_subspace)
+        isempty(charge_constraints(rep)) || return nothing
+        return spacedimension(rep.state_space)
+    end
     return physicaldimension(rep.physical_subspace)
 end
 

@@ -501,6 +501,8 @@ matrix(operator, basis_or_model; kwargs...) = realize(operator, basis_or_model; 
 
 """Realize the Hamiltonian carried by a model."""
 function hamiltonian_matrix(model::ManyBodyModel; basis=computational_basis(model), kwargs...)
+    errors = _hamiltonian_charge_errors(model.representation, model.hamiltonian)
+    isempty(errors) || throw(ArgumentError(join(errors, "; ")))
     return realize(model.hamiltonian, basis; kwargs...)
 end
 

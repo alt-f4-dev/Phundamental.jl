@@ -66,3 +66,5 @@ include("sun-spin-wave-validation.jl")
 include("bloch-reference-optimization-validation.jl")
 
 include("rotor-algebra-validation.jl")
+
+include("additive-charge-validation.jl")

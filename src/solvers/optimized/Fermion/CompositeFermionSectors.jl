@@ -78,6 +78,7 @@ Construct the finite product basis for a conserved fermion-number sector of a co
 function computational_basis(model::ManyBodyModel{R}, sector::FermionSector; max_basis_dimension::Integer=50_000_000) where {R<:_CompositeAlgebraRepresentation}
     max_basis_dimension > 0 || throw(ArgumentError("max_basis_dimension must be positive"))
     rep = model.representation
+    isempty(charge_constraints(rep)) || throw(ArgumentError("additional optimized FermionSector projection is not supported with additive charge constraints; declare the joint physical sector and use the generic solver"))
     factors = _representation_factors(rep)
     constraints = _all_physical_constraints(rep)
     fermion_factor_index = _composite_fermion_factor_index(model)

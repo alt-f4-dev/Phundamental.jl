@@ -152,6 +152,13 @@ function _representation_basis_capabilities(rep::Representation)
         end
     end
 
+    try
+        charge_constraints(rep)
+    catch error
+        unresolved_constraints = true
+        push!(reasons, sprint(showerror, error))
+    end
+
     for constraint in constraints
         raw = constraint isa FactorConstraint ? constraint.constraint : constraint
         kind = _constraint_kind(raw)
@@ -256,7 +263,7 @@ end
 
 Inspect whether a representation can be converted to the finite numerical basis used by the generic matrix and eigensolver stack. The check is metadata-only and does not enumerate the basis.
 """
-function numerical_capabilities(rep::Representation; operator=nothing)
+function numerical_capabilities(rep::Representation; operator=nothing, require_charge_conservation::Bool=false)
     basis = _representation_basis_capabilities(rep)
     operator_supported = isnothing(operator) ? true : _numeric_operator_supported(operator)
     reasons = copy(basis.reasons)
@@ -264,7 +271,13 @@ function numerical_capabilities(rep::Representation; operator=nothing)
 
     biorthogonal = _contains_biorthogonal_space(rep.state_space)
     hermiticity = biorthogonal ? :biorthogonal_nonhermitian : :runtime_check
-    numerically_realizable = basis.basis_constructible && operator_supported
+    charge_ok = true
+    if require_charge_conservation && !basis.unresolved_constraints
+        errors = _hamiltonian_charge_errors(rep, operator)
+        append!(reasons, errors)
+        charge_ok = isempty(errors)
+    end
+    numerically_realizable = basis.basis_constructible && operator_supported && charge_ok
     compatible = if !numerically_realizable
         ()
     elseif biorthogonal
@@ -290,7 +303,7 @@ function numerical_capabilities(rep::Representation; operator=nothing)
     )
 end
 
-numerical_capabilities(model::ManyBodyModel) = numerical_capabilities(model.representation; operator=model.hamiltonian)
+numerical_capabilities(model::ManyBodyModel) = numerical_capabilities(model.representation; operator=model.hamiltonian, require_charge_conservation=true)
 
 """
     transformation_capabilities(T, model)
@@ -338,3 +351,23 @@ function transformation_capabilities(T::CompositeTransformation, model::ManyBody
 end
 
 _numeric_operator_supported(::Union{RotorNumberOperator,PhaseShiftOperator}) = true
+
+function _hamiltonian_charge_errors(rep::Representation, operator)
+    reasons = String[]
+    constraints = charge_constraints(rep)
+    isempty(constraints) && return reasons
+    if !(operator isa AbstractOperatorExpr)
+        push!(reasons, "additive charge conservation requires a symbolic Hamiltonian; an already projected matrix cannot certify ambient conservation")
+        return reasons
+    end
+    for constraint in constraints
+        charge = constraint.charge
+        try
+            changes = charge_changes(rep.algebra, charge, operator)
+            all(iszero, changes) || push!(reasons, "Hamiltonian is not certified to conserve charge $(charge.name): possible transfers $(changes)")
+        catch error
+            push!(reasons, "cannot certify charge $(charge.name): $(sprint(showerror, error))")
+        end
+    end
+    return reasons
+end
